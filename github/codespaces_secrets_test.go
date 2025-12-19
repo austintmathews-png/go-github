@@ -778,3 +778,87 @@ func TestCodespacesService_RemoveSelectedReposFromSecret(t *testing.T) {
 		})
 	}
 }
+
+func TestCodespacesService_AddSelectedRepoToUserSecret_nilRepo(t *testing.T) {
+	t.Parallel()
+	client, _, _ := setup(t)
+
+	ctx := t.Context()
+	_, err := client.Codespaces.AddSelectedRepoToUserSecret(ctx, "NAME", nil)
+	if err == nil {
+		t.Error("AddSelectedRepoToUserSecret with nil repo should return error")
+	}
+	if err.Error() != "repository must be provided" {
+		t.Errorf("AddSelectedRepoToUserSecret returned wrong error: %v", err)
+	}
+}
+
+func TestCodespacesService_AddSelectedRepoToOrgSecret_nilRepo(t *testing.T) {
+	t.Parallel()
+	client, _, _ := setup(t)
+
+	ctx := t.Context()
+	_, err := client.Codespaces.AddSelectedRepoToOrgSecret(ctx, "o", "NAME", nil)
+	if err == nil {
+		t.Error("AddSelectedRepoToOrgSecret with nil repo should return error")
+	}
+	if err.Error() != "repository must be provided" {
+		t.Errorf("AddSelectedRepoToOrgSecret returned wrong error: %v", err)
+	}
+}
+
+func TestCodespacesService_AddSelectedRepoToOrgSecret_nilRepoID(t *testing.T) {
+	t.Parallel()
+	client, _, _ := setup(t)
+
+	ctx := t.Context()
+	_, err := client.Codespaces.AddSelectedRepoToOrgSecret(ctx, "o", "NAME", &Repository{ID: nil})
+	if err == nil {
+		t.Error("AddSelectedRepoToOrgSecret with nil repo ID should return error")
+	}
+	if err.Error() != "id must be provided" {
+		t.Errorf("AddSelectedRepoToOrgSecret returned wrong error: %v", err)
+	}
+}
+
+func TestCodespacesService_RemoveSelectedRepoFromUserSecret_nilRepoID(t *testing.T) {
+	t.Parallel()
+	client, _, _ := setup(t)
+
+	ctx := t.Context()
+	_, err := client.Codespaces.RemoveSelectedRepoFromUserSecret(ctx, "NAME", &Repository{ID: nil})
+	if err == nil {
+		t.Error("RemoveSelectedRepoFromUserSecret with nil repo ID should return error")
+	}
+	if err.Error() != "id must be provided" {
+		t.Errorf("RemoveSelectedRepoFromUserSecret returned wrong error: %v", err)
+	}
+}
+
+func TestCodespacesService_RemoveSelectedRepoFromOrgSecret_nilRepo(t *testing.T) {
+	t.Parallel()
+	client, _, _ := setup(t)
+
+	ctx := t.Context()
+	_, err := client.Codespaces.RemoveSelectedRepoFromOrgSecret(ctx, "o", "NAME", nil)
+	if err == nil {
+		t.Error("RemoveSelectedRepoFromOrgSecret with nil repo should return error")
+	}
+	if err.Error() != "repository must be provided" {
+		t.Errorf("RemoveSelectedRepoFromOrgSecret returned wrong error: %v", err)
+	}
+}
+
+func TestCodespacesService_RemoveSelectedRepoFromOrgSecret_nilRepoID(t *testing.T) {
+	t.Parallel()
+	client, _, _ := setup(t)
+
+	ctx := t.Context()
+	_, err := client.Codespaces.RemoveSelectedRepoFromOrgSecret(ctx, "o", "NAME", &Repository{ID: nil})
+	if err == nil {
+		t.Error("RemoveSelectedRepoFromOrgSecret with nil repo ID should return error")
+	}
+	if err.Error() != "id must be provided" {
+		t.Errorf("RemoveSelectedRepoFromOrgSecret returned wrong error: %v", err)
+	}
+}

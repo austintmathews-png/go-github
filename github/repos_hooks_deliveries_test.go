@@ -388,6 +388,36 @@ func TestHookResponse_GetHeader(t *testing.T) {
 	}
 }
 
+func TestHookRequest_String(t *testing.T) {
+	t.Parallel()
+	header := make(map[string]string)
+	header["key"] = "value"
+
+	r := &HookRequest{
+		Headers: header,
+	}
+
+	want := `github.HookRequest{Headers:map[key:value]}`
+	if got := r.String(); got != want {
+		t.Errorf("HookRequest.String returned %q, want %q", got, want)
+	}
+}
+
+func TestHookResponse_String(t *testing.T) {
+	t.Parallel()
+	header := make(map[string]string)
+	header["key"] = "value"
+
+	r := &HookResponse{
+		Headers: header,
+	}
+
+	want := `github.HookResponse{Headers:map[key:value]}`
+	if got := r.String(); got != want {
+		t.Errorf("HookResponse.String returned %q, want %q", got, want)
+	}
+}
+
 func TestHookDelivery_Marshal(t *testing.T) {
 	t.Parallel()
 	testJSONMarshal(t, &HookDelivery{}, "{}")
