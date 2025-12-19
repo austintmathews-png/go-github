@@ -121,3 +121,114 @@ func Test_FetchAndSubmitForm(t *testing.T) {
 		t.Error("form was never submitted")
 	}
 }
+
+func Test_FetchAndSubmitForm_NoForms(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<html><body>No forms here</body></html>`)
+	})
+
+	_, err := fetchAndSubmitForm(client.Client, client.baseURL.String()+"/", nil)
+	if err == nil {
+		t.Error("fetchAndSubmitForm should return error when no forms found")
+	}
+}
+
+func Test_FetchAndSubmitForm_NilSetValues(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+	var submitted bool
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<html><form action="/submit">
+		  <input type="hidden" name="token" value="abc">
+		</form></html>`)
+	})
+	mux.HandleFunc("/submit", func(_ http.ResponseWriter, r *http.Request) {
+		err := r.ParseForm()
+		if err != nil {
+			t.Fatalf("error parsing form: %v", err)
+		}
+		want := url.Values{"token": {"abc"}}
+		if got := r.Form; !cmp.Equal(got, want) {
+			t.Errorf("submitted form contained values %v, want %v", got, want)
+		}
+		submitted = true
+	})
+
+	_, err := fetchAndSubmitForm(client.Client, client.baseURL.String()+"/", nil)
+	if err != nil {
+		t.Fatalf("fetchAndSubmitForm returned err: %v", err)
+	}
+	if !submitted {
+		t.Error("form was never submitted")
+	}
+}
+
+func Test_ParseForms_NilNode(t *testing.T) {
+	t.Parallel()
+	forms := parseForms(nil)
+	if forms != nil {
+		t.Errorf("parseForms(nil) = %v, want nil", forms)
+	}
+}
+
+func Test_ParseForms_InputWithoutName(t *testing.T) {
+	t.Parallel()
+	htmlStr := `<html><form><input value="v1"></form></html>`
+	node, err := html.Parse(strings.NewReader(htmlStr))
+	if err != nil {
+		t.Fatalf("error parsing html: %v", err)
+	}
+	forms := parseForms(node)
+	if len(forms) != 1 {
+		t.Fatalf("parseForms returned %d forms, want 1", len(forms))
+	}
+	if len(forms[0].Values) != 0 {
+		t.Errorf("form should have no values for input without name, got %v", forms[0].Values)
+	}
+}
+
+func Test_ParseForms_TextareaWithoutName(t *testing.T) {
+	t.Parallel()
+	htmlStr := `<html><form><textarea>content</textarea></form></html>`
+	node, err := html.Parse(strings.NewReader(htmlStr))
+	if err != nil {
+		t.Fatalf("error parsing html: %v", err)
+	}
+	forms := parseForms(node)
+	if len(forms) != 1 {
+		t.Fatalf("parseForms returned %d forms, want 1", len(forms))
+	}
+	if len(forms[0].Values) != 0 {
+		t.Errorf("form should have no values for textarea without name, got %v", forms[0].Values)
+	}
+}
+
+func Test_FetchAndSubmitForm_FetchError(t *testing.T) {
+	t.Parallel()
+	client := NewClient(nil)
+
+	_, err := fetchAndSubmitForm(client.Client, "http://localhost:99999/invalid", nil)
+	if err == nil {
+		t.Error("fetchAndSubmitForm should return error for connection failure")
+	}
+}
+
+func Test_FetchAndSubmitForm_PostError(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<html><form action="http://localhost:99999/invalid">
+		  <input type="hidden" name="token" value="abc">
+		</form></html>`)
+	})
+
+	_, err := fetchAndSubmitForm(client.Client, client.baseURL.String()+"/", nil)
+	if err == nil {
+		t.Error("fetchAndSubmitForm should return error when post fails")
+	}
+}

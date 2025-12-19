@@ -125,3 +125,109 @@ func Test_CreateAppWithOrg(t *testing.T) {
 		t.Fatalf("CreateAppWithOrg: %v", err)
 	}
 }
+
+func Test_AppRestrictionsEnabled_Error(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	_, err := client.AppRestrictionsEnabled("o")
+	if err == nil {
+		t.Error("AppRestrictionsEnabled should return error for 404 response")
+	}
+}
+
+func Test_AppRestrictionsEnabled_NoMarkup(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<html><body></body></html>`))
+	})
+
+	_, err := client.AppRestrictionsEnabled("o")
+	if err == nil {
+		t.Error("AppRestrictionsEnabled should return error when expected markup not found")
+	}
+}
+
+func Test_AppRestrictionsEnabled_UnknownState(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<html><body>
+			<div class="oauth-application-allowlist">
+				<svg class="octicon-unknown"></svg>
+			</div>
+		</body></html>`))
+	})
+
+	_, err := client.AppRestrictionsEnabled("o")
+	if err == nil {
+		t.Error("AppRestrictionsEnabled should return error for unknown state")
+	}
+}
+
+func Test_ListOAuthApps_Error(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	_, err := client.ListOAuthApps("o")
+	if err == nil {
+		t.Error("ListOAuthApps should return error for 404 response")
+	}
+}
+
+func Test_ListOAuthApps_EmptyList(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<html><body>
+			<div class="oauth-application-allowlist">
+				<ul></ul>
+			</div>
+		</body></html>`))
+	})
+
+	apps, err := client.ListOAuthApps("o")
+	if err != nil {
+		t.Fatalf("ListOAuthApps returned error: %v", err)
+	}
+	if len(apps) != 0 {
+		t.Errorf("ListOAuthApps returned %v apps, want 0", len(apps))
+	}
+}
+
+func Test_intFromLastPathSegment(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		input string
+		want  int
+	}{
+		{"/path/to/123", 123},
+		{"/path/456", 456},
+		{"789", 789},
+		{"", 0},
+		{"/path/to/invalid", 0},
+		{"/", 0},
+		{"//", 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			t.Parallel()
+			if got := intFromLastPathSegment(tt.input); got != tt.want {
+				t.Errorf("intFromLastPathSegment(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
