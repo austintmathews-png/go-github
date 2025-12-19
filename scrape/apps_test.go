@@ -125,3 +125,85 @@ func Test_CreateAppWithOrg(t *testing.T) {
 		t.Fatalf("CreateAppWithOrg: %v", err)
 	}
 }
+
+func Test_AppRestrictionsEnabled_Error(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	_, err := client.AppRestrictionsEnabled("o")
+	if err == nil {
+		t.Error("AppRestrictionsEnabled expected error for 404 response")
+	}
+}
+
+func Test_AppRestrictionsEnabled_NoMarkup(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<html><body><div class="oauth-application-allowlist"></div></body></html>`))
+	})
+
+	_, err := client.AppRestrictionsEnabled("o")
+	if err == nil {
+		t.Error("AppRestrictionsEnabled expected error for missing markup")
+	}
+}
+
+func Test_AppRestrictionsEnabled_UnknownState(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<html><body><div class="oauth-application-allowlist"><svg class="octicon-unknown"></svg></div></body></html>`))
+	})
+
+	_, err := client.AppRestrictionsEnabled("o")
+	if err == nil {
+		t.Error("AppRestrictionsEnabled expected error for unknown state")
+	}
+}
+
+func Test_ListOAuthApps_Error(t *testing.T) {
+	t.Parallel()
+	client, mux := setup(t)
+
+	mux.HandleFunc("/organizations/o/settings/oauth_application_policy", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	_, err := client.ListOAuthApps("o")
+	if err == nil {
+		t.Error("ListOAuthApps expected error for 404 response")
+	}
+}
+
+func Test_intFromLastPathSegment(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		input string
+		want  int
+	}{
+		{"valid path with number", "/orgs/test/policies/applications/12345", 12345},
+		{"another valid path", "/path/to/67890", 67890},
+		{"empty string", "", 0},
+		{"single slash", "/", 0},
+		{"path with non-number", "/path/to/notanumber", 0},
+		{"just a number", "12345", 12345},
+		{"path ending with slash", "/path/to/", 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := intFromLastPathSegment(tt.input); got != tt.want {
+				t.Errorf("intFromLastPathSegment(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
